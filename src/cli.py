@@ -127,34 +127,20 @@ def option_2_fetch_all_citations():
     total_citations = 0
     errors = 0
     
-    # DYNAMIC TERMINAL WIDTH
-    try:
-        term_width = shutil.get_terminal_size().columns
-        ncols = max(80, min(140, term_width - 5))  # Safe range, 5 chars margin
-    except:
-        ncols = 100  # Fallback
-    
-    with tqdm(total=total_to_process, 
-             desc="📊 Cites", 
-             unit="pub", 
-             leave=True, 
-             ncols=ncols,
+    import sys
+    is_tty = sys.stderr.isatty()
+    with tqdm(total=total_to_process,
+             desc="Fetching citations",
+             unit="pub",
+             leave=True,
+             dynamic_ncols=is_tty,
+             ncols=None if is_tty else 72,
+             mininterval=0.2 if is_tty else 10.0,
+             ascii=not is_tty,
              position=0) as pbar:
         
-        for i, pub in enumerate(publications_to_process):
+        for pub in publications_to_process:
             refeid = pub.get("EID", "")
-            title = pub.get("Title", "N/A")
-            title_short = (title[:25] + '..') if len(title) > 25 else title
-            
-            # DYNAMIC DESCRIPTION: Always fits available space
-            desc_base = f"[{i+1:>3}/{total_to_process:>3}] {refeid[:16]}"
-            desc = f"{desc_base} {title_short}"
-            
-            # SMART TRUNCATION if too long
-            if len(desc) > ncols * 0.4:
-                desc = f"[{i+1:>3}/{total_to_process:>3}] {refeid[:12]}.. {title_short[:15]}.."
-            
-            pbar.set_description(desc)
             
             try:
                 # SILENT API CALL - NO INNER PROGRESS BARS
@@ -162,21 +148,11 @@ def option_2_fetch_all_citations():
                 new_fetched += 1
                 total_citations += citations_count
                 
-                # COMPACT LIVE STATS - Always visible
-                pbar.set_postfix({
-                    'cites': f"{citations_count:,}",
-                    'new': new_fetched,
-                    'err': errors,
-                    'total': f"{total_citations:,}"
-                })
+                pbar.set_postfix_str(f"cites={total_citations:,} err={errors}")
                 
             except Exception as ex:
                 errors += 1
-                pbar.set_postfix({
-                    'error': str(ex)[:20],
-                    'new': new_fetched,
-                    'err': errors
-                })
+                pbar.set_postfix_str(f"err={errors} ({str(ex)[:15]})")
             
             pbar.update(1)
     

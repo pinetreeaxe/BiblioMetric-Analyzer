@@ -123,8 +123,12 @@ def collect_publication_data(author_id, author_name, total_pubs=None, suppress_f
     publications = []
     errors = 0
     
+    import sys
+    is_tty = sys.stderr.isatty()
     # Phase 3: Enrich with progress bar
-    for i, entry in enumerate(tqdm(entries, desc="🔍 Processing pubs", unit="pub")):
+    for i, entry in enumerate(tqdm(entries, desc="Processing pubs", unit="pub",
+                                   dynamic_ncols=is_tty, ncols=None if is_tty else 72,
+                                   mininterval=0.2 if is_tty else 10.0, ascii=not is_tty)):
         try:
             # Extract core metadata
             eid = entry.get("eid", "")
@@ -257,33 +261,24 @@ def get_all_articles_that_cited_the_author(author_id, author_name, total_pubs=No
     skipped = len(publications) - total_to_process
     errors = 0
     
-    # Single clean progress bar (current article + stats)
-    with tqdm(total=total_to_process, desc="📊 PROGRESS", 
-             unit="pub", leave=True, ncols=140, position=0) as pbar:
+    import sys
+    is_tty = sys.stderr.isatty()
+    # Single clean progress bar (stats)
+    with tqdm(total=total_to_process, desc="Fetching citations",
+             unit="pub", leave=True, dynamic_ncols=is_tty,
+             ncols=None if is_tty else 72, mininterval=0.2 if is_tty else 10.0,
+             ascii=not is_tty, position=0) as pbar:
         
-        for i, pub in enumerate(publications_to_process):
+        for pub in publications_to_process:
             refeid = pub.get("EID", "")
-            title_short = (pub.get("Title", "N/A")[:25] + "..") if len(pub.get("Title", "")) > 25 else pub.get("Title", "N/A")
-            
-            # Live current article status
-            pbar.set_description(f"📥 [{i+1}/{total_to_process}] {refeid[:16]}")
             
             try:
                 citations_count = get_citation_years_for_article_silent(refeid, author_folder)
                 new_fetched += 1
-                pbar.set_postfix({
-                    "cites": f"{citations_count:,}", 
-                    "new": new_fetched, 
-                    "skip": skipped, 
-                    "err": errors
-                })
+                pbar.set_postfix_str(f"cites={citations_count:,} new={new_fetched} skip={skipped} err={errors}")
             except Exception as ex:
                 errors += 1
-                pbar.set_postfix({
-                    "error": str(ex)[:20], 
-                    "new": new_fetched, 
-                    "err": errors
-                })
+                pbar.set_postfix_str(f"err={errors} ({str(ex)[:15]})")
             
             pbar.update(1)
     

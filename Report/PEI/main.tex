@@ -1,0 +1,515 @@
+\documentclass[5p,twocolumn]{elsarticle}
+\usepackage[utf8]{inputenc}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{color,colortbl}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{float}
+\restylefloat{table}
+\usepackage{cuted}
+\usepackage{array}
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=blue,
+}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows}
+ \definecolor{color4}{RGB}{186,255,255}
+
+\newcommand{\DOI}[1]{\href{https://doi.org/#1}{\scriptsize \color{blue}{doi}}}
+
+\urlstyle{same}
+
+%% 
+%% Copyright 2007, 2008, 2009 Elsevier Ltd
+%% 
+%% This file is part of the 'Elsarticle Bundle'.
+%% ---------------------------------------------
+%% 
+%% It may be distributed under the conditions of the LaTeX Project Public
+%% License, either version 1.2 of this license or (at your option) any
+%% later version.  The latest version of this license is in
+%%    http://www.latex-project.org/lppl.txt
+%% and version 1.2 or later is part of all distributions of LaTeX
+%% version 1999/12/01 or later.
+%% 
+%% The list of all files belonging to the 'Elsarticle Bundle' is
+%% given in the file `manifest.txt'.
+%% 
+
+%% Template article for Elsevier's document class `elsarticle'
+%% with numbered style bibliographic references
+%% SP 2008/03/01
+
+%\documentclass[preprint,12pt, a4paper]{elsarticle}
+
+\journal{Software Impacts}
+
+\begin{document}
+%\onecolumn
+\begin{frontmatter}
+
+\title{BiblioMetric-Analyzer: A tool for assessing \\ researchers’ long-term impact using h-index}
+
+\address[uminho]{Dep.\@ Informática \& Centro Algoritmi, Universidade do Minho, Braga, Portugal}
+\address[ccg]{CCG / ZGDV, Guimarães, Portugal}
+
+\author[uminho]{Diogo R. Vassalo de Abreu\thanks{ORCID: \href{https://orcid.org/0009-0000-1757-1692}{0009-0000-1757-1692}}}
+\author[uminho]{Jo\~ao M. Pinheiro Machado\thanks{ORCID: \href{https://orcid.org/0009-0002-6975-484X}{0009-0002-6975-484X}}}
+\author[uminho]{Pedro A. Moreira Lopes\thanks{ORCID: \href{https://orcid.org/0009-0006-2739-3635}{0009-0006-2739-3635}}}
+\author[uminho,ccg]{João M. Fernandes}
+
+
+
+\begin{abstract}
+Assessing the long-term scientific impact of researchers is a complex task, traditionally dominated by citation-based metrics such as the h-index. While widely adopted, the h-index can be artificially inflated by large publication volumes and provides limited insight into the structural evolution of a researcher's career. This work proposes a software tool, designated BiblioMetric-Analyzer, that constitutes a longitudinal framework for analysing the year-by-year trajectory of the h-index and extracting shape-based parameters that capture the stability and growth dynamics of scientific impact. Using automated data acquisition from the Scopus API, the tool constructs historical h-index curves for selected authors and fits multiple growth models, including a Hirsch-inspired square-root model. From these fits, we derive two novel indicators: the Hirsch Growth Coefficient (HGC), which measures intrinsic impact-accumulation speed, and the Stability-adjusted Hirsch Index (SaH), which penalises instability in citation growth. This study contributes an alternative, model-based view of scientific impact and lays the groundwork for predictive bibliometrics.
+\end{abstract}
+
+\begin{keyword}
+bibliometrics \sep h-index \sep scientific impact measurement \sep
+citation analysis \sep longitudinal researcher evaluation \sep
+impact growth modeling
+\end{keyword}
+
+\end{frontmatter}
+
+\begin{strip}
+\vspace*{-1.6cm}
+
+\section*{Code metadata}
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.05}
+\noindent\begin{tabular}{@{}p{0.48\textwidth} >{\raggedright\arraybackslash}p{0.48\textwidth}@{}}
+\hline
+Current code version & v1.0 \\
+Permanent link to code/repository used for this code version & \url{https://github.com/pinetreeaxe/BiblioMetric-Analyzer} \\
+Permanent link to Reproducible Capsule &  \\
+Legal Code License & MIT License \\
+Code versioning system used & git \\
+Software code languages, tools, and services used & Python 3.8+, Scopus API, Streamlit, pandas, plotly, scikit-learn, scipy, python-dotenv, numpy, requests \\
+Compilation requirements, operating environments \& dependencies & Python 3.8+, pip install -r requirements.txt; tested on Linux/macOS/Windows \\
+If available, link to developer documentation/manual & \url{https://github.com/pinetreeaxe/BiblioMetric-Analyzer/blob/main/README.md} \\
+Support email for questions &  \\
+\hline
+\end{tabular}
+}
+
+\end{strip}
+
+\noindent
+
+\section{Introduction}
+
+The software tool presented in this article is a research tool designed to automatically extract, process, and analyse longitudinal scientific impact metrics for individual researchers. Using the Scopus API as its primary data source~\cite{pybliometrics}, the tool collects complete publication records, citation histories, and metadata, allowing it to reconstruct the annual evolution of the h-index and related indicators for each author.
+
+The system aims to support researchers in scientometrics, research evaluation, and the study of scientific careers. While traditional bibliometric platforms often provide only static snapshots of citation metrics, our software enables a fully dynamic, year-by-year reconstruction of impact trajectories. This allows users to explore the stability, growth patterns, and structural behaviour of metrics such as the h-index, the g-index, and the m-index, as well as new shape-based indicators introduced in this work~\cite{pennisi2014new}.
+
+By offering an automated pipeline, from data extraction to visual analytics, the tool makes advanced longitudinal bibliometric analysis accessible to researchers with no programming or data-engineering expertise. The implementation includes both a command-line interface (CLI) for batch processing and an interactive Streamlit web dashboard for exploratory analysis.
+
+\begin{figure*}[hbtp]
+\begin{center}
+\begin{tikzpicture}[scale=1.15]
+\pgfsetcornersarced{\pgfpoint{5mm}{5mm}}
+\foreach \t in {0pt,90pt,180pt,270pt,360pt}
+  {\draw[fill=color4] (-37pt+\t,-18pt) rectangle (37pt+\t,18pt);}
+\draw (  0pt,  7pt) node {\footnotesize Scopus API};
+\draw (  0pt, -6pt) node {\scriptsize \texttt{api\_client.py}};
+\draw ( 90pt,  7pt) node {\footnotesize data extraction};
+\draw ( 90pt, -6pt) node {\scriptsize \texttt{cli.py}};
+\draw (180pt,  7pt) node {\footnotesize data processing};
+\draw (180pt, -6pt) node {\scriptsize \texttt{data\_processing.py}};
+\draw (270pt,  9pt) node {\footnotesize metrics \& prediction};
+\draw (270pt, -1pt) node {\scriptsize \texttt{metrics.py}};
+\draw (270pt, -8pt) node {\scriptsize \texttt{shape\_metrics.py}};
+\draw (270pt, -15pt) node {\scriptsize \texttt{prediction\_models.py}};
+\draw (360pt,  7pt) node {\footnotesize dashboard};
+\draw (360pt, -6pt) node {\scriptsize \texttt{dashboard.py}};
+\pgfsetarrowsend{to}
+\foreach \t in {37pt,127pt,217pt,307pt}
+  {\draw[-latex](\t,0pt)--(\t+16pt,0pt);}
+\end{tikzpicture}
+\caption{Pipeline of the data extraction and analysis system.}
+ \label{fig:pipeline}
+\end{center}
+\end{figure*}
+
+\section{Tool architecture}
+
+The code base is organised into seven core Python modules under the \texttt{src/} directory: \texttt{api\_client.py} (Scopus API interaction), \texttt{data\_processing.py} (data cleaning and structuring), \texttt{metrics.py} (standard bibliometric indicators), \texttt{shape\_metrics.py} (novel shape-based parameters), \texttt{prediction\_models.py} (growth curve fitting), \texttt{dashboard.py} (Streamlit interface), and \texttt{cli.py} (command-line interface). A \texttt{quota\_status.json} file tracks API usage to respect rate limits. Figure~\ref{fig:pipeline} illustrates the complete software architecture of the tool.
+
+\subsection{Scopus API Client}
+
+The \texttt{api\_client.py} module handles authentication via API keys stored in a \texttt{.env} file and implements robust querying of Scopus endpoints. \cite{elsevier_dev_portal} It uses the Search API to retrieve complete publication lists by Scopus Author ID (AU-ID) and the Abstract Retrieval API for detailed metadata including citation counts, DOIs, publication years, co-authors, journal details, and open-access status. Pagination, rate limiting, and error retry logic ensure complete data collection even for prolific authors.
+
+\subsection{Data Processing}
+
+Raw API responses are parsed, cleaned, and normalized in \texttt{data\_processing.py}. This module handles date harmonization, duplicate removal, missing value imputation, and data validation. It constructs time-series datasets for citation evolution and exports processed data as CSV and JSON files with comprehensive metadata. The module also generates intermediate files for resuming interrupted analyses of authors with thousands of publications.
+
+\subsection{Standard Metrics}
+
+The \texttt{metrics.py} module computes established indicators including the year-by-year h-index, g-index, m-index (h-index divided by career length), and i10-index~\cite{hirsch2005index}. These metrics are calculated across publication subsets and time windows, enabling sensitivity analysis and temporal benchmarking.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\columnwidth]{figures/dashboard_overview.png}
+\caption{Dashboard overview for an example author (Jo\~ao M. Fernandes), showing general bibliometric indicators ($h$-index, $g$-index, $m$-index, $i10$-index) and $h$-index evolution.}
+\label{fig:dashboard_overview}
+\end{figure}
+
+\subsection{Shape-Based Metrics (\texttt{shape\_metrics.py})}
+
+Extending standard metrics, \texttt{shape\_metrics.py} derives novel indicators based on Hirsch's square-root growth model~\cite{olensky2016h}:
+\begin{equation}
+h(t) = a\sqrt{t} + b
+\end{equation}
+where $t > 0$ denotes the career time (in years since the first publication) and $h(t)$ is the $h$-index at time $t$.
+
+\textbf{Hirsch Growth Coefficient (HGC):} Defined as the global growth parameter $a$ obtained via nonlinear least-squares fitting over the author's full career series. Higher $\text{HGC}$ values indicate faster $h$-index accumulation independent of career length.
+
+\textbf{Stability-adjusted Hirsch Index (SaH):} To penalize erratic trajectories, temporal stability is quantified using the coefficient of variation of the rolling parameter $a$ over time, $\text{CV}(a) = \sigma(a) / \mu(a)$. The combined metric is then defined as:
+\begin{equation}
+\text{SaH} = \text{HGC} \cdot \bigl(1 - \text{CV}(a)\bigr)
+\end{equation}
+This formulation rewards researchers who combine sustained growth with a stable career trajectory, while penalizing volatile citation patterns.
+
+\subsection{Prediction Models (\texttt{prediction\_models.py})}
+
+The \texttt{prediction\_models.py} module fits multiple regression models to h-index time series: linear, polynomial, exponential, Hirsch-inspired square-root ($h(t) \propto \sqrt{t}$), and power-law models~\cite{hirsch2005index}. Model diagnostics (R$^2$, residuals, AIC) identify the best-fitting growth pattern for each researcher, supporting trajectory forecasting.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/dashboard_shape_params.png}
+\caption{Multi-model $h$-index evolution and forecasting view for Jo\~ao M. Fernandes with configurable training cutoff year.}
+\label{fig:dashboard_predictions}
+\end{figure}
+
+\subsection{Command-Line Interface (\texttt{cli.py})}
+
+The \texttt{cli.py} module provides a menu-driven CLI for batch processing multiple authors. Users input AU-IDs via command line or file, select analysis options (metrics, models, exports), and monitor progress. It supports job pausing/resuming and generates summary reports.
+
+\subsection{Interactive Dashboard}
+
+The Streamlit app in \texttt{dashboard.py} offers dynamic visualizations: publication timelines, citation distributions, h-index curves with overlaid model fits, metric heatmaps, and interactive parameter explorers. Users input AU-IDs via a sidebar form to trigger on-demand analysis.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/dashboard_predictions.png}
+\caption{Interactive dashboard plots for Jo\~ao M. Fernandes showing $h$-index trajectory slope and annual citation counts.}
+\label{fig:dashboard_slope_citations}
+\end{figure}
+
+\section{Impact Overview}
+
+The software provides an integrated environment for the longitudinal analysis of scientific impact at the level of individual researchers. By reconstructing the year-by-year trajectory of the h-index and related indicators, it enables forms of analysis that are not directly supported by traditional bibliometric platforms, which typically expose only static snapshots of citation metrics~\cite{alonso2009h}.
+
+\subsection{New research questions enabled}
+
+By automating the reconstruction of longitudinal impact curves, the software makes it possible to investigate research questions such as:
+\begin{itemize}
+\item How stable is the growth pattern of the h-index over a researcher's career?
+\item Are there characteristic impact trajectories associated with highly distinguished researchers?
+\item Can early-career h-index dynamics be used as weak predictors of later high-impact recognition, such as major awards? \cite{jacso2009h}
+\item How do alternative shape-based metrics compare to the h-index in terms of robustness to high publication volume?
+\end{itemize}
+Without automated extraction and processing of citation data over time, these questions would be difficult to address at scale.
+
+\subsection{Improvements over existing workflows}
+
+In many practical settings, the analysis of a researcher's impact requires manual collection of publication lists, citation counts, and ad hoc computation of metrics, often using a combination of web interfaces and spreadsheet tools. This process is time-consuming, error-prone, and hard to reproduce.
+
+The proposed software improves this workflow by:
+\begin{itemize}
+\item Automating complete data acquisition from the Scopus API for any given author via CLI or web interface;
+\item Reconstructing historical h-index curves with model-based forecasting in a consistent manner;
+\item Computing both standard and novel shape-based metrics from unified datasets;
+\item Providing interactive Streamlit visualizations alongside exportable CSV/JSON results for non-programmers.
+\end{itemize}
+As a result, longitudinal bibliometric analysis that previously required substantial manual effort can now be performed in a matter of seconds per author.
+
+\subsection{Example usage scenarios}
+
+Figures~\ref{fig:dashboard_overview}, \ref{fig:dashboard_predictions}, and~\ref{fig:dashboard_slope_citations} illustrate the interactive dashboard for an example researcher (Prof. Jo\~ao M. Fernandes), covering the general bibliometric summary, multi-model $h$-index trajectory predictions, and annual citation and slope dynamics.
+
+The tool can be used by researchers studying citation dynamics, by supervisors monitoring the publication progress of students, by research evaluation committees requiring a more detailed view of scientific impact, and by students learning about bibliometric indicators. The dual CLI/dashboard interface supports both batch processing of author cohorts and interactive exploration of individual trajectories.
+
+\section*{Conclusion}
+
+This paper presented a software tool for the automated extraction, processing and analysis of
+longitudinal citation data at the level of individual researchers. By reconstructing the yearly
+evolution of the h-index and fitting simple growth models, the tool supports a richer and more
+transparent assessment of scientific careers than static bibliometric indicators alone.
+
+The introduction of shape-based parameters such as the Hirsch Growth Coefficient and the
+Stability-adjusted Hirsch index provides an alternative, model-driven perspective on scientific
+impact, highlighting differences in the speed and stability of h-index growth. Combined with an
+interactive dashboard, the software lowers the barrier for conducting longitudinal bibliometric
+studies and opens the door to new research questions in predictive scientometrics.
+
+\section*{Declaration of Generative AI and AI-assisted technologies in the
+writing process}
+
+During the preparation of this work, the authors used ChatGPT and Grammarly to enhance their English grammar writing. After using this tool/service, the authors reviewed and edited the content as needed and took full responsibility for the content of the publication.
+
+%\section*{Acknowledgments}
+%The authors would like to thank Prof. João Miguel Fernandes for valuable feedback on the design of the software and the interpretation of the bibliometric results.
+
+\section*{Declaration of competing interest}
+
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+
+\end{document}
+%\endinput
+%%
+%% End of file `SoftwareX_article_template.tex'.
+
+
+
+
+
+
+
+
+%-----------------------------
+
+
+\documentclass[5p,twocolumn]{elsarticle}
+\usepackage[utf8]{inputenc}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{float}
+\restylefloat{table}
+\usepackage{cuted}
+\usepackage{array}
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    filecolor=magenta,      
+    urlcolor=blue,
+}
+ 
+\urlstyle{same}
+
+%% 
+%% Copyright 2007, 2008, 2009 Elsevier Ltd
+%% 
+%% This file is part of the 'Elsarticle Bundle'.
+%% ---------------------------------------------
+%% 
+%% It may be distributed under the conditions of the LaTeX Project Public
+%% License, either version 1.2 of this license or (at your option) any
+%% later version.  The latest version of this license is in
+%%    http://www.latex-project.org/lppl.txt
+%% and version 1.2 or later is part of all distributions of LaTeX
+%% version 1999/12/01 or later.
+%% 
+%% The list of all files belonging to the 'Elsarticle Bundle' is
+%% given in the file `manifest.txt'.
+%% 
+
+%% Template article for Elsevier's document class `elsarticle'
+%% with numbered style bibliographic references
+%% SP 2008/03/01
+
+%\documentclass[preprint,12pt, a4paper]{elsarticle}
+
+%% Use the option review to obtain double line spacing
+%% \documentclass[authoryear,preprint,review,12pt]{elsarticle}
+
+%% For including figures, graphicx.sty has been loaded in
+%% elsarticle.cls. If you prefer to use the old commands
+%% please give \usepackage{epsfig}
+
+%% The amssymb package provides various useful mathematical symbols
+%\usepackage{amssymb}
+\usepackage{amsmath}
+%\usepackage{hyperref}
+%% The amsthm package provides extended theorem environments
+%% \usepackage{amsthm}
+
+%% The lineno packages adds line numbers. Start line numbering with
+%% \begin{linenumbers}, end it with \end{linenumbers}. Or switch it on
+%% for the whole article with \linenumbers.
+%\usepackage{lineno}
+
+%\journal{Software Impacts}
+
+\begin{document}
+%\onecolumn
+\begin{frontmatter}
+
+\title{BiblioMetric-Analyzer: Analysis of the Scientometrics of famous scientific authors}
+
+\author[uminho]{Diogo R. Vassalo de Abreu\thanks{ORCID: \href{https://orcid.org/0009-0000-1757-1692}{0009-0000-1757-1692}}}
+\author[uminho]{Jo\~ao M. Pinheiro Machado\thanks{ORCID: \href{https://orcid.org/0009-0002-6975-484X}{0009-0002-6975-484X}}}
+\author[uminho]{Pedro A. Moreira Lopes\thanks{ORCID: \href{https://orcid.org/0009-0006-2739-3635}{0009-0006-2739-3635}}}
+\address[uminho]{University of Minho, Braga, Portugal}
+
+\begin{abstract}
+Assessing the long-term scientific impact of researchers is a complex task, traditionally dominated by citation-based metrics such as the h-index. While widely adopted, the h-index can be artificially inflated by large publication volumes and provides limited insight into the structural evolution of a researcher's career. This work proposes a longitudinal framework for analyzing the year-by-year trajectory of the h-index and extracting shape-based parameters that capture the stability and growth dynamics of scientific impact. Using automated data acquisition from the Scopus API, we construct historical h-index curves for selected authors and fit multiple growth models, including a Hirsch-inspired square-root model. From these fits, we derive two novel indicators: the Hirsch Growth Coefficient (HGC), which measures intrinsic impact-accumulation speed, and the Stability-adjusted Hirsch Index (SaH), which penalizes instability in citation growth. This study contributes an alternative, model-based view of scientific influence and lays the groundwork for predictive bibliometrics.
+\end{abstract}
+
+\begin{keyword}
+Bibliometrics \sep H-Index \sep Scientific Impact Measurement \sep
+Citation Analysis \sep Longitudinal Researcher Evaluation \sep
+Impact Growth Modeling \sep Scientometrics
+\end{keyword}
+
+\end{frontmatter}
+
+\begin{strip}
+\vspace*{-1.6cm}
+
+\section*{Code metadata}
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.05}
+\noindent\begin{tabular}{@{}p{0.48\textwidth} >{\raggedright\arraybackslash}p{0.48\textwidth}@{}}
+\hline
+Current code version & v1.0 \\
+Permanent link to code/repository used for this code version & \url{https://github.com/pinetreeaxe/BiblioMetric-Analyzer} \\
+Permanent link to Reproducible Capsule &  \\
+Legal Code License & MIT License \\
+Code versioning system used & git \\
+Software code languages, tools, and services used & Python 3.8+, Scopus API, Streamlit, pandas, plotly, scikit-learn, scipy, python-dotenv, numpy, requests \\
+Compilation requirements, operating environments \& dependencies & Python 3.8+, pip install -r requirements.txt; tested on Linux/macOS/Windows \\
+If available, link to developer documentation/manual & \url{https://github.com/pinetreeaxe/BiblioMetric-Analyzer/blob/main/README.md} \\
+Support email for questions &  \\
+\hline
+\end{tabular}
+}
+
+\end{strip}
+
+\noindent
+
+\section*{1. Introduction}
+
+The software presented in this article is a research tool designed to automatically extract, process, and analyze longitudinal scientific impact metrics for individual researchers. Using the Scopus API as its primary data source~\cite{pybliometrics}, the tool collects complete publication records, citation histories, and metadata, allowing it to reconstruct the annual evolution of the h-index and related indicators for each author.
+
+The system aims to support researchers in scientometrics, research evaluation, and the study of scientific careers. While traditional bibliometric platforms often provide only static snapshots of citation metrics, our software enables a fully dynamic, year-by-year reconstruction of impact trajectories. This allows users to explore the stability, growth patterns, and structural behavior of metrics such as the h-index, the g-index, and the m-index, as well as new shape-based indicators introduced in this work~\cite{lando2014new}.
+
+By offering an automated pipeline, from data extraction to visual analytics, the tool makes advanced longitudinal bibliometric analysis accessible to researchers with no programming or data-engineering expertise. The implementation includes both a command-line interface (CLI) for batch processing and an interactive Streamlit web dashboard for exploratory analysis.
+
+\section*{2. Software Description}
+
+\subsection*{2.1 Software Architecture}
+
+The code base is organized into seven core Python modules under the \texttt{src/} directory: \texttt{api\_client.py} (Scopus API interaction), \texttt{data\_processing.py} (data cleaning and structuring), \texttt{metrics.py} (standard bibliometric indicators), \texttt{shape\_metrics.py} (novel shape-based parameters), \texttt{prediction\_models.py} (growth curve fitting), \texttt{dashboard.py} (Streamlit interface), and \texttt{cli.py} (command-line interface). A \texttt{quota\_status.json} file tracks API usage to respect rate limits. Figure~\ref{fig:pipeline} illustrates the complete workflow.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/diagrama.png}
+\caption{Pipeline of the data extraction and analysis system.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection*{2.1.1 Scopus API Client (\texttt{api\_client.py})}
+
+The \texttt{api\_client.py} module handles authentication via API keys stored in a \texttt{.env} file and implements robust querying of Scopus endpoints. \cite{elsevier_dev_portal} It uses the Search API to retrieve complete publication lists by Scopus Author ID (AU-ID) and the Abstract Retrieval API for detailed metadata including citation counts, DOIs, publication years, co-authors, journal details, and open-access status. Pagination, rate limiting, and error retry logic ensure complete data collection even for prolific authors.
+
+\subsection*{2.1.2 Data Processing (\texttt{data\_processing.py})}
+
+Raw API responses are parsed, cleaned, and normalized in \texttt{data\_processing.py}. This module handles date harmonization, duplicate removal, missing value imputation, and data validation. It constructs time-series datasets for citation evolution and exports processed data as CSV and JSON files with comprehensive metadata. The module also generates intermediate files for resuming interrupted analyses of authors with thousands of publications.
+
+\subsection*{2.1.3 Standard Metrics (\texttt{metrics.py})}
+
+The \texttt{metrics.py} module computes established indicators including the year-by-year h-index, g-index, m-index (h-index divided by career length), and i10-index~\cite{hirsch2005index}. These metrics are calculated across publication subsets and time windows, enabling sensitivity analysis and temporal benchmarking.
+
+\subsection*{2.1.4 Shape-Based Metrics (\texttt{shape\_metrics.py})}
+
+Extending standard metrics, \texttt{shape\_metrics.py} derives novel indicators: the Hirsch Growth Coefficient (HGC) from curve slope analysis, the Stability-adjusted Hirsch Index (SaH) which penalizes growth volatility, and coefficients of variation for h-index increments. These capture trajectory stability and intrinsic growth rates beyond total citation volume~\cite{olensky2016h}.
+
+\subsection*{2.1.5 Prediction Models (\texttt{prediction\_models.py})}
+
+The \texttt{prediction\_models.py} module fits multiple regression models to h-index time series: linear, polynomial, exponential, Hirsch-inspired square-root ($h(t) \propto \sqrt{t}$), and power-law models~\cite{hirsch2005index}. Model diagnostics (R$^2$, residuals, AIC) identify the best-fitting growth pattern for each researcher, supporting trajectory forecasting.
+
+\subsection*{2.1.6 Command-Line Interface (\texttt{cli.py})}
+
+\texttt{cli.py} provides a menu-driven CLI for batch processing multiple authors. Users input AU-IDs via command line or file, select analysis options (metrics, models, exports), and monitor progress. It supports job pausing/resuming and generates summary reports.
+
+\subsection*{2.1.7 Interactive Dashboard (\texttt{dashboard.py})}
+
+The Streamlit app in \texttt{dashboard.py} offers dynamic visualizations: publication timelines, citation distributions, h-index curves with overlaid model fits, metric heatmaps, and interactive parameter explorers. Users input AU-IDs via a sidebar form to trigger on-demand analysis.
+
+\section*{3. Impact Overview}
+
+The software provides an integrated environment for the longitudinal analysis of scientific impact at the level of individual researchers. By reconstructing the year-by-year trajectory of the h-index and related indicators, it enables forms of analysis that are not directly supported by traditional bibliometric platforms, which typically expose only static snapshots of citation metrics~\cite{alonso2009h}.
+
+\subsection*{3.1 New research questions enabled}
+
+By automating the reconstruction of longitudinal impact curves, the software makes it possible to investigate research questions such as:
+\begin{itemize}
+\item How stable is the growth pattern of the h-index over a researcher's career?
+\item Are there characteristic impact trajectories associated with highly distinguished researchers?
+\item Can early-career h-index dynamics be used as weak predictors of later high-impact recognition, such as major awards? \cite{jacso2009h}
+\item How do alternative shape-based metrics compare to the h-index in terms of robustness to high publication volume?
+\end{itemize}
+Without automated extraction and processing of citation data over time, these questions would be difficult to address at scale.
+
+\subsection*{3.2 Improvements over existing workflows}
+
+In many practical settings, the analysis of a researcher's impact requires manual collection of publication lists, citation counts, and ad hoc computation of metrics, often using a combination of web interfaces and spreadsheet tools. This process is time-consuming, error-prone, and hard to reproduce.
+
+The proposed software improves this workflow by:
+\begin{itemize}
+\item Automating complete data acquisition from the Scopus API for any given author via CLI or web interface;
+\item Reconstructing historical h-index curves with model-based forecasting in a consistent manner;
+\item Computing both standard and novel shape-based metrics from unified datasets;
+\item Providing interactive Streamlit visualizations alongside exportable CSV/JSON results for non-programmers.
+\end{itemize}
+As a result, longitudinal bibliometric analysis that previously required substantial manual effort can now be performed in a matter of seconds per author.
+
+\subsection*{3.3 Example usage scenarios}
+
+The tool can be used by scientometrics researchers studying citation dynamics, by supervisors monitoring the publication progress of students, by research evaluation committees requiring a more detailed view of scientific impact, and by students learning about bibliometric indicators. The dual CLI/dashboard interface supports both batch processing of author cohorts and interactive exploration of individual trajectories.
+
+\section*{4. Conclusion}
+
+This paper presented a software tool for the automated extraction, processing and analysis of
+longitudinal citation data at the level of individual researchers. By reconstructing the yearly
+evolution of the h-index and fitting simple growth models, the tool supports a richer and more
+transparent assessment of scientific careers than static bibliometric indicators alone.
+
+The introduction of shape-based parameters such as the Hirsch Growth Coefficient and the
+Stability-adjusted Hirsch index provides an alternative, model-driven perspective on scientific
+impact, highlighting differences in the speed and stability of h-index growth. Combined with an
+interactive dashboard, the software lowers the barrier for conducting longitudinal bibliometric
+studies and opens the door to new research questions in predictive scientometrics.
+
+\section*{Declaration of Generative AI and AI-assisted technologies in the
+writing process}
+
+During the preparation of this work, the authors used ChatGPT and
+Grammarly to enhance their English grammar writing. After using this
+tool/service, the authors reviewed and edited the content as needed
+and took full responsibility for the content of the publication.
+
+\section*{Acknowledgments}
+
+The authors would like to thank Prof. João Miguel Fernandes for valuable feedback on the design of the software and the interpretation of the bibliometric results.
+
+\section*{Declaration of competing interest}
+
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+
+\end{document}
+%\endinput
+%%
+%% End of file `SoftwareX_article_template.tex'.

@@ -369,7 +369,11 @@ def get_citation_years_for_article(REFEID, author_folder, max_results=10000):
     count = 25
     total_pages = (total_citations + count - 1) // count
     
-    with tqdm(total=total_pages, desc="Fetching", unit="pages", ncols=100) as pbar:
+    import sys
+    is_tty = sys.stderr.isatty()
+    with tqdm(total=total_pages, desc="Fetching pages", unit="pages",
+              dynamic_ncols=is_tty, ncols=None if is_tty else 72,
+              mininterval=0.2 if is_tty else 10.0, ascii=not is_tty) as pbar:
         while True:
             params = {"query": f"REFEID({REFEID})", "view": "STANDARD", "start": start, "count": count}
             r = requests.get(SEARCH_URL, headers=headers, params=params)
